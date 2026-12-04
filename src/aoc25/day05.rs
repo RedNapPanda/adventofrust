@@ -51,3 +51,21 @@ fn parse(string: &str) -> (Vec<RangeInclusive<i64>>, Vec<i64>) {
         .collect::<Vec<_>>();
     (ranges, ids)
 }
+
+const EXAMPLE: &str = "\
+3-5
+10-14
+16-20
+12-18
+
+1
+5
+8
+11
+17
+32
+";
+
+crate::aoc! {
+    part1 { EXAMPLE => 3 }
+}

@@ -30,3 +30,6 @@ pub fn part2(string: &str) -> PuzzleResult {
         .find_first(|_| true)
         .unwrap_or_default()
 }
+
+// No example test: part 1 patches positions 1 and 2 with 1202, which the examples do not.
+crate::aoc! {}

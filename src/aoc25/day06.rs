@@ -93,3 +93,9 @@ fn parse_fns(string: &str) -> (Vec<CalcFn>, Vec<usize>) {
     widths.push(max_line_len - prev);
     (fns, widths)
 }
+
+const EXAMPLE: &str = "123 328  51 64 \n 45 64  387 23 \n  6 98  215 314\n*   +   *   +  \n";
+
+crate::aoc! {
+    part1 { EXAMPLE => 4277556 }
+}

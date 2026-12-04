@@ -8,3 +8,5 @@ pub fn part1(_string: &str) -> PuzzleResult {
 pub fn part2(_string: &str) -> PuzzleResult {
     PuzzleResult::None
 }
+
+crate::aoc! {}

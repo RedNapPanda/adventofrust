@@ -1,36 +1,43 @@
+/// Registers the `part1` and `part2` functions of the current day with the
+/// runner, and generates tests that run them against the example input.
+///
+/// The year and day come from the module path (`src/aoc24/day05.rs` is
+/// 2024 day 5), so the macro needs no arguments of its own:
+///
+/// ```ignore
+/// const EXAMPLE: &str = "\
+/// 3   4
+/// 4   3
+/// ";
+///
+/// crate::aoc! {
+///     part1 { EXAMPLE => 11 }
+///     part2 { EXAMPLE => 31, OTHER_EXAMPLE => "abc" }
+/// }
+/// ```
+///
+/// Each `part` block becomes one `#[test]` (`aoc24::day05::aoc_examples::part1`)
+/// that checks every `input => answer` pair. Leave a block out, or empty, when
+/// there is no usable example.
 #[macro_export]
-macro_rules! puzzle_year_days {
-    ($year:literal $(,$day:literal)*) => {
-        paste! {
-            mod [<aoc $year>];
-            fn [<puzzle_year_ $year>](day: &PuzzleDay, part: &PuzzlePart) -> Option<fn(&str) -> PuzzleResult> {
-                    #[allow(unreachable_patterns)]
-                    match day {
-                    $(
-                     PuzzleDay::[<D $day>] => match part {
-                        PuzzlePart::P1 => Some([<aoc $year>]::[<day $day>]::part1),
-                        PuzzlePart::P2 => Some([<aoc $year>]::[<day $day>]::part2),
-                    }
-                    )*,
-                    _ => None
-                }
-            }
+macro_rules! aoc {
+    ($($part:ident { $($input:expr => $expected:expr),* $(,)? })*) => {
+        ::inventory::submit! {
+            $crate::runner::Solution::new(module_path!(), part1, part2)
         }
-    }
-}
 
-#[macro_export]
-macro_rules! puzzle_year_fn {
-    ($($year:literal),*) => {
-        paste! {
-            fn puzzle_year_fn(year: &PuzzleYear, day: &PuzzleDay, part: &PuzzlePart) -> Option<impl Fn(&str) -> PuzzleResult> {
-                match year {
+        #[cfg(test)]
+        #[allow(unused_imports)]
+        mod aoc_examples {
+            use super::*;
+            $(
+                #[test]
+                fn $part() {
                     $(
-                    PuzzleYear::[<Y $year>] => [<puzzle_year_ $year>](day, part),
+                        $crate::runner::check_example(module_path!(), stringify!($part), super::$part, $input, $expected);
                     )*
-                    _ => None
                 }
-            }
+            )*
         }
-    }
+    };
 }

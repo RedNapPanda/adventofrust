@@ -1,11 +1,10 @@
 use crate::PuzzleResult;
 use rustc_hash::{FxHashMap, FxHashSet};
-use crate::utils::LINE_ENDING;
 use crate::utils::structures::node::Node;
 
 // TODO: optimize
 pub fn part1(string: &str) -> PuzzleResult {
-    let (a_directions, b_directions) = string.split_once(LINE_ENDING).unwrap();
+    let (a_directions, b_directions) = string.split_once("\n").unwrap();
     let mut seen = FxHashSet::default();
     let mut pos = Node::<i64>::new(0, 0);
     let mut closest = None;
@@ -47,7 +46,7 @@ pub fn part1(string: &str) -> PuzzleResult {
 }
 
 pub fn part2(string: &str) -> PuzzleResult {
-    let (a_directions, b_directions) = string.split_once(LINE_ENDING).unwrap();
+    let (a_directions, b_directions) = string.split_once("\n").unwrap();
     let mut seen = FxHashMap::default();
     let mut pos = Node::<i64>::new(0, 0);
     let mut least_steps = None;
@@ -90,4 +89,13 @@ pub fn part2(string: &str) -> PuzzleResult {
             }
         });
     PuzzleResult::I64(least_steps.unwrap())
+}
+
+const EXAMPLE: &str = "\
+R75,D30,R83,U83,L12,D49,R71,U7,L72
+U62,R66,U55,R34,D71,R55,D58,R83
+";
+
+crate::aoc! {
+    part1 { EXAMPLE => 159 }
 }

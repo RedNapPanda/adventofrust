@@ -89,3 +89,20 @@ fn dfs(grid: &Grid<char>, plant: char, pos: Node<i64>, area: &mut HashSet<Node<i
         _ => 0,
     }
 }
+
+const EXAMPLE: &str = "\
+RRRRIICCFF
+RRRRIICCCF
+VVRRRCCFFF
+VVRCCCJFFF
+VVVVCJJCFE
+VVIVCCJJEE
+VVIIICJJEE
+MIIIIIJJEE
+MIIISIJEEE
+MMMISSJEEE
+";
+
+crate::aoc! {
+    part1 { EXAMPLE => 1930 }
+}

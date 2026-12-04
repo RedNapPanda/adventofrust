@@ -43,3 +43,9 @@ fn parse(line: &str) -> impl Iterator<Item=RangeInclusive<i64>> + '_ {
             c.get(1).unwrap().as_str().parse().unwrap()..=c.get(2).unwrap().as_str().parse().unwrap()
         )
 }
+
+const EXAMPLE: &str = "11-22,95-115,998-1012,1188511880-1188511890,222220-222224,1698522-1698528,446443-446449,38593856-38593862,565653-565659,824824821-824824827,2121212118-2121212124";
+
+crate::aoc! {
+    part1 { EXAMPLE => 1227775554 }
+}
