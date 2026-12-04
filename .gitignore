@@ -1,0 +1,8 @@
+/target
+
+# Advent of Code asks that puzzle text and inputs are not redistributed.
+/input/*
+!/input/README.md
+
+# Your adventofcode.com session cookie. Never commit it.
+.aoc-session

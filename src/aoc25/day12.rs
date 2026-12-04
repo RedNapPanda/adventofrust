@@ -88,3 +88,6 @@ struct Region {
     length: usize,
     quantity: [usize; 6],
 }
+
+// No example test: the area-based shortcut answers 3 on the example instead of 2; it only holds for real inputs.
+crate::aoc! {}

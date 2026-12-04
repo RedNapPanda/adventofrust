@@ -124,3 +124,15 @@ impl Grid<char> {
             }).collect::<FxHashMap<_, _>>()
     }
 }
+
+const EXAMPLE: &str = "\
+029A
+980A
+179A
+456A
+379A
+";
+
+crate::aoc! {
+    part1 { EXAMPLE => 126384 }
+}

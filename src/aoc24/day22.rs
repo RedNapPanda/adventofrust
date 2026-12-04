@@ -64,3 +64,14 @@ fn next_secret(mut secret: i64) -> i64 {
     secret &= MODULO;
     secret
 }
+
+const EXAMPLE: &str = "\
+1
+10
+100
+2024
+";
+
+crate::aoc! {
+    part1 { EXAMPLE => 37327623 }
+}

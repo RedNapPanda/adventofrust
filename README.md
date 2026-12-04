@@ -1,0 +1,48 @@
+# Advent of Rust
+
+Advent of Code solutions. Solutions are discovered automatically: drop a file in
+`src/aocYY/dayDD.rs` with `part1`/`part2` and an `aoc!` block, and the runner and
+tests pick it up.
+
+```sh
+cargo run --release                     # every solution that has an input
+cargo run --release -- -y 2024 -d 5     # one day (-y accepts 2024 or 24)
+cargo run --release -- -y 2025 -p 2     # part 2 of every 2025 day
+cargo run -- list                       # discovered solutions
+cargo run -- fetch -y 2026 -d 1         # download a day and create its source file
+cargo test                              # example tests
+cargo test aoc24::day05                 # one day's example tests
+```
+
+## A day
+
+```rust
+use crate::PuzzleResult;
+
+pub fn part1(input: &str) -> PuzzleResult { /* ... */ }
+pub fn part2(input: &str) -> PuzzleResult { /* ... */ }
+
+const EXAMPLE: &str = "\
+3   4
+4   3
+";
+
+crate::aoc! {
+    part1 { EXAMPLE => 11 }
+    part2 { EXAMPLE => 31, OTHER_EXAMPLE => "abc" }
+}
+```
+
+`aoc!` registers the day with the runner (the year and day come from the file
+path) and turns each `part` block into a test that checks every
+`example => answer` pair.
+
+## Downloading puzzles
+
+`fetch` needs your adventofcode.com `session` cookie, from the `AOC_SESSION`
+environment variable, a `.aoc-session` file in the repo root, or
+`~/.config/aoc/session`. It saves the statement, example, your input and your
+accepted answers under `input/YYYY/dayDD/` (gitignored, see
+[input/README.md](input/README.md)), and creates `src/aocYY/dayDD.rs` with the
+example filled in if the file does not exist yet. The input is downloaded once
+and cached; run `fetch` again after solving part 1 to pick up part 2.

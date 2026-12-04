@@ -86,3 +86,20 @@ impl Xmas {
         }
     }
 }
+
+const EXAMPLE: &str = "\
+MMMSXXMASM
+MSAMXMSMSA
+AMXSXMAAMM
+MSAMASMSMX
+XMASAMXAMM
+XXAMMXXAMA
+SMSMSASXSS
+SAXAMASAAA
+MAMMMXMMMM
+MXMXAXMASX
+";
+
+crate::aoc! {
+    part1 { EXAMPLE => 18 }
+}

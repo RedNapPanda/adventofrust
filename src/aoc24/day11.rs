@@ -47,3 +47,11 @@ fn blink(string: &str, times: i64) -> PuzzleResult {
         .sum::<i64>();
     PuzzleResult::I64(result)
 }
+
+const EXAMPLE: &str = "\
+125 17
+";
+
+crate::aoc! {
+    part1 { EXAMPLE => 55312 }
+}

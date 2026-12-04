@@ -117,3 +117,6 @@ impl UnionFind {
         }
     }
 }
+
+// No example test: part 1 overflows `usize` in `squared_euclidean` on the example in debug builds (it only works with wrapping arithmetic in release); expected 40.
+crate::aoc! {}

@@ -11,3 +11,5 @@ pub fn part2(string: &str) -> PuzzleResult {
 fn parse(lines: &str) {
     
 }
+
+crate::aoc! {}

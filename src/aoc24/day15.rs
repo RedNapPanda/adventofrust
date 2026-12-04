@@ -1,6 +1,5 @@
 use crate::utils::structures::grid::Grid;
 use crate::utils::structures::node::Node;
-use crate::utils::LINE_ENDING;
 use crate::PuzzleResult;
 use itertools::Itertools;
 use std::collections::HashSet;
@@ -17,7 +16,7 @@ pub fn part2(string: &str) -> PuzzleResult {
 }
 
 fn parse(string: &str, part2: bool) -> (Grid<char>, Vec<Direction>) {
-    let (grid_lines, movements) = string.split_once(&format!("{}{}", LINE_ENDING, LINE_ENDING)).unwrap();
+    let (grid_lines, movements) = string.split_once("\n\n").unwrap();
     let grid = if !part2 {
         Grid::from(grid_lines)
     } else {
@@ -199,4 +198,32 @@ fn boxes_to_move(
         _ => return INVALID,
     }
     (true, Some(stack))
+}
+
+const EXAMPLE: &str = "\
+##########
+#..O..O.O#
+#......O.#
+#.OO..O.O#
+#..O@..O.#
+#O#..O...#
+#O..O..O.#
+#.OO.O.OO#
+#....O...#
+##########
+
+<vv>^<v^>v>^vv^v>v<>v^v<v<^vv<<<^><<><>>v<vvv<>^v^>^<<<><<v<<<v^vv^v>^
+vvv<<^>^v^^><<>>><>^<<><^vv^^<>vvv<>><^^v>^>vv<>v<<<<v<^v>^<^^>>>^<v<v
+><>vv>v^v^<>><>>>><^^>vv>v<^^^>>v^v^<^^>v^^>v^<^v>v<>>v^v^<v>v^^<^^vv<
+<<v<^>>^^^^>>>v^<>vvv^><v<<<>^^^vv^<vvv>^>v<^^^^v<>^>vvvv><>>v^<<^^^^^
+^><^><>>><>^^<<^^v>>><^<v>^<vv>>v>>>^v><>^v><<<<v>>v<v<v>vvv>^<><<>^><
+^>><>^v<><^vvv<^^<><v<<<<<><^v<<<><<<^^<v<^^^><^>>^<v^><<<^>>^v<v^v<v^
+>^>>^v>vv>^<<^v<>><<><<v<<v><>v<^vv<<<>^^v^>^^>>><<^v>>v^v><^^>>^<>vv^
+<><^^>^^^<><vvvvv^v<v<<>^v<v>v<<^><<><<><<<^^<<<^<<>><<><^^^>^^<>^>v<>
+^^>vv<^v^v<vv>^<><v<^v>^^^>>>^^vvv^>vvv<>>>^<^>>>>>^<<^v>^vvv<>^<><<v>
+v^^>>><<^^<>>^v^<v^vv<>v^<<>^<^v^v><^<<<><<^<v><v<>vv>>v><v^<vv<>v^<<^
+";
+
+crate::aoc! {
+    part1 { EXAMPLE => 10092 }
 }

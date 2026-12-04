@@ -24,3 +24,9 @@ pub fn part2(string: &str) -> PuzzleResult {
 fn parse<'a>(lines: &'a str, regex: &'a Regex) -> impl Iterator<Item=Captures<'a>> + 'a {
     lines.lines().flat_map(move |l| regex.captures_iter(l))
 }
+
+const EXAMPLE: &str = "xmul(2,4)%&mul[3,7]!@^do_not_mul(5,5)+mul(32,64]then(mul(11,8)mul(8,5))";
+
+crate::aoc! {
+    part1 { EXAMPLE => 161 }
+}

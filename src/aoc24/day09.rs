@@ -81,3 +81,9 @@ fn sum(files: Vec<usize>) -> PuzzleResult {
         .sum::<usize>();
     PuzzleResult::USize(result)
 }
+
+const EXAMPLE: &str = "2333133121414131402";
+
+crate::aoc! {
+    part1 { EXAMPLE => 1928 }
+}

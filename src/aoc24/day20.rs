@@ -102,3 +102,6 @@ impl TryFrom<char> for D20Tile {
         Ok(tile)
     }
 }
+
+// No example test: the solution hardcodes the 100 picosecond saving; the example lists smaller savings.
+crate::aoc! {}
