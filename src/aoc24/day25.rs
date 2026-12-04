@@ -1,10 +1,9 @@
 use crate::utils::structures::grid::Grid;
-use crate::utils::LINE_ENDING;
 use crate::PuzzleResult;
 use itertools::Itertools;
 
 pub fn part1(string: &str) -> PuzzleResult {
-    let lines = string.split(LINE_ENDING).collect_vec();
+    let lines = string.split("\n").collect_vec();
     let spaces = lines.iter()
         .enumerate()
         .filter_map(|(i, line)| {
@@ -55,4 +54,50 @@ fn is_key(grid: &Grid<char>) -> bool {
     grid.rows.first()
         .and_then(|row| row.first().map(|c| c == &'.'))
         .unwrap_or_default()
+}
+
+const EXAMPLE: &str = "\
+#####
+.####
+.####
+.####
+.#.#.
+.#...
+.....
+
+#####
+##.##
+.#.##
+...##
+...#.
+...#.
+.....
+
+.....
+#....
+#....
+#...#
+#.#.#
+#.###
+#####
+
+.....
+.....
+#.#..
+###..
+###.#
+###.#
+#####
+
+.....
+.....
+.....
+#....
+#.#..
+#.#.#
+#####
+";
+
+crate::aoc! {
+    part1 { EXAMPLE => 3 }
 }

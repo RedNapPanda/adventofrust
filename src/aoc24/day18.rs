@@ -69,3 +69,6 @@ fn scan(grid: &Grid<char>, size: usize) -> Option<PathResult<Node<i64>, i32>> {
         false,
     )
 }
+
+// No example test: the solution hardcodes the 71x71 grid and 1024 bytes; the example uses 7x7 and 12.
+crate::aoc! {}

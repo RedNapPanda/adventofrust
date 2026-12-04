@@ -112,3 +112,18 @@ impl PartialOrd for Rect {
         Some(self.cmp(other))
     }
 }
+
+const EXAMPLE: &str = "\
+7,1
+11,1
+11,7
+9,7
+9,5
+2,5
+2,3
+7,3
+";
+
+crate::aoc! {
+    part1 { EXAMPLE => 50 }
+}

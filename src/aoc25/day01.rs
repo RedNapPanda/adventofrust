@@ -82,3 +82,20 @@ enum Direction {
     Left(i32),
     Right(i32),
 }
+
+const EXAMPLE: &str = "\
+L68
+L30
+R48
+L5
+R60
+L55
+L1
+L99
+R14
+L82
+";
+
+crate::aoc! {
+    part1 { EXAMPLE => 3 }
+}

@@ -34,3 +34,14 @@ fn battery(line: &str, n: usize) -> u64 {
         .map(|(i, x)| x * 10u64.pow(i as u32))
         .sum::<u64>()
 }
+
+const EXAMPLE: &str = "\
+987654321111111
+811111111111119
+234234234234278
+818181911112111
+";
+
+crate::aoc! {
+    part1 { EXAMPLE => 357 }
+}

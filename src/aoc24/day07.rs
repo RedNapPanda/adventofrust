@@ -53,3 +53,19 @@ fn is_possible(nums: &[i64], target: i64, concat: bool) -> bool {
     }
     is_possible(&nums[..i], target - num, concat)
 }
+
+const EXAMPLE: &str = "\
+190: 10 19
+3267: 81 40 27
+83: 17 5
+156: 15 6
+7290: 6 8 6 15
+161011: 16 10 13
+192: 17 8 14
+21037: 9 7 18 13
+292: 11 6 16 20
+";
+
+crate::aoc! {
+    part1 { EXAMPLE => 3749 }
+}

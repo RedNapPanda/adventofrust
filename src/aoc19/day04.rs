@@ -56,3 +56,6 @@ fn solve(i: &usize, part2: bool) -> bool {
     }
     has_double
 }
+
+// No example test: the examples are single passwords, the input is a range.
+crate::aoc! {}

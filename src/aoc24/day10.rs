@@ -59,3 +59,18 @@ fn walk(grid: &Grid<usize>, stack: &mut Vec<Node<i64>>, pos: Node<i64>, cur: usi
         }
     }
 }
+
+const EXAMPLE: &str = "\
+89010123
+78121874
+87430965
+96549874
+45678903
+32019012
+01329801
+10456732
+";
+
+crate::aoc! {
+    part1 { EXAMPLE => 36 }
+}

@@ -26,3 +26,14 @@ pub fn part2(string: &str) -> PuzzleResult {
     }
     PuzzleResult::USize(fuel)
 }
+
+const EXAMPLE: &str = "\
+12
+14
+1969
+100756
+";
+
+crate::aoc! {
+    part1 { EXAMPLE => 34241 }
+}

@@ -128,3 +128,6 @@ fn parse(string: &str) -> Vec<Robot> {
         })
         .collect_vec()
 }
+
+// No example test: the solution hardcodes the 101x103 room size; the example uses 11x7.
+crate::aoc! {}

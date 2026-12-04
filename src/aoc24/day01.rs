@@ -32,3 +32,16 @@ fn parse(lines: &str) -> impl Iterator<Item=(i64, i64)> + '_ {
         .map(|line| line.split_once("   ").unwrap())
         .map(|(l, r)| (l.parse::<i64>().unwrap(), r.parse::<i64>().unwrap()))
 }
+
+const EXAMPLE: &str = "\
+3   4
+4   3
+2   5
+1   3
+3   9
+3   3
+";
+
+crate::aoc! {
+    part1 { EXAMPLE => 11 }
+}
