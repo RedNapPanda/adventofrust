@@ -28,17 +28,27 @@ struct Cli {
 enum Command {
     /// Run solutions against the puzzle inputs.
     Run(RunArgs),
-    /// Download the statement, example, answers and input for a day, and
-    /// create `src/aocYY/dayDD.rs` if it does not exist yet.
+    /// Download a day's statement (part1.md / part2.md), example, answers and
+    /// input into input/YYYY/dayDD/, and create `src/aocYY/dayDD.rs` if it does
+    /// not exist yet. Only goes to the site for what is still missing.
+    ///
+    /// Without --day, fetches every day that already has a solution (in --year,
+    /// or every year with --all).
     Fetch {
-        #[arg(short, long, value_parser = parse_year)]
-        year: u16,
-        #[arg(short, long, value_parser = parse_day)]
-        day: u8,
-        /// Download the input again even if it is already saved.
+        #[arg(short, long, value_parser = parse_year, required_unless_present = "all")]
+        year: Option<u16>,
+        #[arg(short, long, value_parser = parse_day, requires = "year")]
+        day: Option<u8>,
+        /// Fetch every day that has a solution, in every year.
+        #[arg(long, conflicts_with_all = ["year", "day"])]
+        all: bool,
+        /// Download again even if the files are already saved.
         #[arg(long)]
         force: bool,
     },
+    /// Move inputs from the old data/aocYY/dayDD layout, and split old
+    /// puzzle.md files into part1.md / part2.md.
+    Migrate,
     /// List the discovered solutions.
     List,
 }
@@ -77,7 +87,13 @@ fn main() -> Result<()> {
     match cli.command {
         None => run(cli.run),
         Some(Command::Run(args)) => run(args),
-        Some(Command::Fetch { year, day, force }) => fetch::fetch(runner::PuzzleId::new(year, day), force)?,
+        Some(Command::Fetch { year, day, all: _, force }) => match (year, day) {
+            (Some(year), Some(day)) => {
+                fetch::fetch(runner::PuzzleId::new(year, day), force)?;
+            }
+            (year, _) => fetch::fetch_existing(year, force)?,
+        },
+        Some(Command::Migrate) => fetch::migrate()?,
         Some(Command::List) => {
             for solution in runner::solutions() {
                 let id = solution.id();

@@ -1,4 +1,4 @@
-//! Downloads a day's puzzle from adventofcode.com.
+//! Downloads puzzles from adventofcode.com.
 //!
 //! Needs the `session` cookie of a logged-in browser, read from (first match):
 //! 1. the `AOC_SESSION` environment variable
@@ -7,26 +7,59 @@
 //!
 //! Everything lands in `input/YYYY/dayDD/` (gitignored, since Advent of Code
 //! asks that puzzle text and inputs are not redistributed):
-//! - `puzzle.md`       the problem statement (part 2 appears once part 1 is solved)
-//! - `input.txt`       your puzzle input (downloaded once, then cached)
-//! - `example.txt`     the first example block of the statement
-//! - `answers.txt`     your accepted answers, used by the runner to show ✓ / ✗
+//! - `part1.md`, `part2.md`  each part's statement, so a missing file means that
+//!   part has not been downloaded yet (part 2 unlocks once part 1 is solved)
+//! - `input.txt`             your puzzle input (downloaded once, then cached)
+//! - `example.txt`           the first example block of the statement
+//! - `answers.txt`           your accepted answers, used by the runner to show ✓ / ✗
 //!
-//! If `src/aocYY/dayDD.rs` does not exist, it is created with empty parts and
-//! the example and its answer filled into the `aoc!` macro.
+//! Fetching a day that is already there only goes to the site when something
+//! is still missing, and never touches the Rust source of an existing day. If
+//! `src/aocYY/dayDD.rs` does not exist, it is created with empty parts and the
+//! example and its answer filled into the `aoc!` macro.
 
-use crate::runner::PuzzleId;
+use crate::runner::{PuzzleId, solutions};
 use chrono::{FixedOffset, TimeZone, Utc};
 use color_eyre::eyre::{Result, bail, eyre};
 use regex::Regex;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::thread::sleep;
+use std::time::Duration;
 
 const BASE_URL: &str = "https://adventofcode.com";
 const USER_AGENT: &str = "github.com/RedNapPanda/adventofrust (input downloader)";
+/// Pause between requests when fetching many days, to go easy on the site.
+const DELAY: Duration = Duration::from_secs(2);
 
-pub fn fetch(id: PuzzleId, force: bool) -> Result<()> {
+/// What is still missing for a day, judged from the files on disk.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Missing {
+    pub parts: Vec<u8>,
+    pub input: bool,
+}
+
+impl Missing {
+    pub fn of(id: &PuzzleId) -> Self {
+        let parts = (1..=2).filter(|&p| !id.part_path(p).exists()).collect();
+        Self { parts, input: !id.input_path().exists() }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.parts.is_empty() && !self.input
+    }
+}
+
+/// Fetches one day. Returns whether anything was requested from the site.
+pub fn fetch(id: PuzzleId, force: bool) -> Result<bool> {
     check_unlocked(&id)?;
+    let missing = Missing::of(&id);
+    let source = id.source_path();
+    if !force && missing.is_empty() && source.exists() {
+        println!("{id}: statement for both parts and input already saved");
+        return Ok(false);
+    }
+
     let session = session_cookie()?;
     let dir = id.dir();
     fs::create_dir_all(&dir)?;
@@ -36,39 +69,147 @@ pub fn fetch(id: PuzzleId, force: bool) -> Result<()> {
     if puzzle.articles.is_empty() {
         bail!("no puzzle text found on the page for {id}; is the session cookie still valid?");
     }
-    fs::write(dir.join("puzzle.md"), puzzle.markdown())?;
-    println!("Saved the statement to {}", dir.join("puzzle.md").display());
+    for (i, article) in puzzle.articles.iter().enumerate().take(2) {
+        let part = i as u8 + 1;
+        let path = id.part_path(part);
+        let existed = path.exists();
+        fs::write(&path, puzzle.part_markdown(i, article))?;
+        if !existed {
+            println!("{id}: saved part {part} to {}", path.display());
+        }
+    }
+    for part in missing.parts.iter().filter(|&&p| p as usize > puzzle.articles.len()) {
+        println!("{id}: part {part} is not available yet (solve part {} first)", part - 1);
+    }
+
+    if let Some(example) = &puzzle.example {
+        fs::write(dir.join("example.txt"), example)?;
+    }
+    for (part, answer) in puzzle.example_answers.iter().enumerate() {
+        println!("{id}: example answer for part {} (best guess): {answer}", part + 1);
+    }
+    if !puzzle.answers.is_empty() {
+        fs::write(id.answers_path(), puzzle.answers.join("\n") + "\n")?;
+    }
 
     let input_path = id.input_path();
     if force || !input_path.exists() {
         let input = get(&format!("{BASE_URL}/{}/day/{}/input", id.year, id.day), &session)?;
         fs::write(&input_path, input)?;
-        println!("Saved the input to {}", input_path.display());
-    } else {
-        println!("Input already saved at {}", input_path.display());
+        println!("{id}: saved the input to {}", input_path.display());
     }
 
-    if let Some(example) = &puzzle.example {
-        fs::write(dir.join("example.txt"), example)?;
-        println!("Saved the example to {}", dir.join("example.txt").display());
-    }
-    for (part, answer) in puzzle.example_answers.iter().enumerate() {
-        println!("Example answer for part {} (best guess): {answer}", part + 1);
-    }
-    if !puzzle.answers.is_empty() {
-        fs::write(id.answers_path(), puzzle.answers.join("\n") + "\n")?;
-        println!("Saved your accepted answers to {}", id.answers_path().display());
-    }
-
-    let source = id.source_path();
-    if source.exists() {
-        println!("{} already exists, leaving it alone.", source.display());
-    } else {
+    if !source.exists() {
         fs::create_dir_all(source.parent().unwrap())?;
         fs::write(&source, scaffold(&puzzle))?;
-        println!("Created {}", source.display());
+        println!("{id}: created {}", source.display());
+    }
+    Ok(true)
+}
+
+/// Fetches every day that has a solution (optionally only one year),
+/// skipping days that already have both statements and an input.
+pub fn fetch_existing(year: Option<u16>, force: bool) -> Result<()> {
+    let ids = solutions()
+        .into_iter()
+        .map(|s| s.id())
+        .filter(|id| year.is_none_or(|y| id.year == y))
+        .collect::<Vec<_>>();
+    // Fail once up front instead of once per day when there is no cookie.
+    if force || ids.iter().any(|id| !Missing::of(id).is_empty()) {
+        session_cookie()?;
+    }
+    let mut failed = 0;
+    for id in ids {
+        match fetch(id, force) {
+            Ok(true) => sleep(DELAY),
+            Ok(false) => {}
+            Err(e) => {
+                println!("{id}: {e}");
+                failed += 1;
+            }
+        }
+    }
+    if failed > 0 {
+        bail!("{failed} day(s) could not be fetched");
     }
     Ok(())
+}
+
+/// Moves files from older layouts into `input/YYYY/dayDD/`:
+/// - `data/aocYY/dayDD` (the original runner) becomes `input.txt`
+/// - `puzzle.md` (the first downloader) is split into `part1.md` and `part2.md`
+///
+/// Nothing is overwritten: a file that already exists in the new place is kept,
+/// and the old one is left where it is.
+pub fn migrate() -> Result<()> {
+    let mut moved = 0;
+    let old_root = Path::new("data");
+    if old_root.is_dir() {
+        for year_dir in sorted_dir(old_root)? {
+            for file in sorted_dir(&year_dir)? {
+                let module_path = format!("{}::{}", file_name(&year_dir), file_name(&file));
+                let Some(id) = PuzzleId::from_module_path(&module_path).filter(|_| file.is_file()) else {
+                    println!("skipping {} (not data/aocYY/dayDD)", file.display());
+                    continue;
+                };
+                let target = id.input_path();
+                if target.exists() {
+                    println!("{id}: {} already exists, leaving {} in place", target.display(), file.display());
+                    continue;
+                }
+                fs::create_dir_all(id.dir())?;
+                fs::rename(&file, &target)?;
+                println!("{id}: moved {} to {}", file.display(), target.display());
+                moved += 1;
+            }
+            let _ = fs::remove_dir(&year_dir);
+        }
+        let _ = fs::remove_dir(old_root);
+    }
+
+    let input_root = Path::new(crate::runner::INPUT_DIR);
+    if input_root.is_dir() {
+        for year_dir in sorted_dir(input_root)?.into_iter().filter(|p| p.is_dir()) {
+            for day_dir in sorted_dir(&year_dir)? {
+                let puzzle = day_dir.join("puzzle.md");
+                if !puzzle.is_file() {
+                    continue;
+                }
+                let text = fs::read_to_string(&puzzle)?;
+                let parts = split_puzzle_md(&text);
+                for (i, part) in parts.iter().enumerate() {
+                    let path = day_dir.join(format!("part{}.md", i + 1));
+                    if !path.exists() {
+                        fs::write(&path, part)?;
+                        println!("split {} into {}", puzzle.display(), path.display());
+                    }
+                }
+                fs::remove_file(&puzzle)?;
+                moved += 1;
+            }
+        }
+    }
+    println!("Migrated {moved} file(s).");
+    Ok(())
+}
+
+/// Splits the single `puzzle.md` of the first downloader at the part 2 heading.
+fn split_puzzle_md(text: &str) -> Vec<String> {
+    match text.find("## --- Part Two ---") {
+        Some(i) => vec![text[..i].trim_end().to_string() + "\n", text[i..].trim_end().to_string() + "\n"],
+        None => vec![text.trim_end().to_string() + "\n"],
+    }
+}
+
+fn sorted_dir(dir: &Path) -> Result<Vec<PathBuf>> {
+    let mut entries = fs::read_dir(dir)?.map(|e| e.map(|e| e.path())).collect::<std::io::Result<Vec<_>>>()?;
+    entries.sort();
+    Ok(entries)
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
 fn check_unlocked(id: &PuzzleId) -> Result<()> {
@@ -148,8 +289,13 @@ impl Puzzle {
         Self { articles, example, example_answers, answers }
     }
 
-    fn markdown(&self) -> String {
-        self.articles.iter().map(|a| html_to_markdown(a)).collect::<Vec<_>>().join("\n\n")
+    /// One part's statement as markdown, with your accepted answer when there is one.
+    fn part_markdown(&self, part: usize, article: &str) -> String {
+        let mut md = html_to_markdown(article);
+        if let Some(answer) = self.answers.get(part) {
+            md += &format!("\nYour puzzle answer was `{answer}`.\n");
+        }
+        md
     }
 }
 
@@ -252,10 +398,27 @@ mod tests {
         assert_eq!(puzzle.example.as_deref(), Some("3   4\n4   <3\n"));
         assert_eq!(puzzle.example_answers, vec!["11", "31"]);
         assert_eq!(puzzle.answers, vec!["1234", "5678"]);
-        let md = puzzle.markdown();
+        let md = puzzle.part_markdown(0, &puzzle.articles[0]);
         assert!(md.starts_with("## --- Day 1: Test ---"));
+        assert!(md.ends_with("Your puzzle answer was `1234`.\n"));
+        assert!(puzzle.part_markdown(1, &puzzle.articles[1]).starts_with("## --- Part Two ---"));
         assert!(md.contains("```\n3   4\n4   <3\n```"));
         assert!(md.contains("[about](https://adventofcode.com/2024/about)"));
+    }
+
+    #[test]
+    fn splits_old_puzzle_md() {
+        let parts = split_puzzle_md("## --- Day 1: A ---\n\none\n\n## --- Part Two ---\n\ntwo\n");
+        assert_eq!(parts, vec!["## --- Day 1: A ---\n\none\n", "## --- Part Two ---\n\ntwo\n"]);
+        assert_eq!(split_puzzle_md("only part one\n").len(), 1);
+    }
+
+    #[test]
+    fn nothing_missing_for_a_day_with_all_files() {
+        let id = PuzzleId::new(2015, 25);
+        let missing = Missing::of(&id);
+        assert_eq!(missing.parts, vec![1, 2]);
+        assert!(missing.input && !missing.is_empty());
     }
 
     #[test]

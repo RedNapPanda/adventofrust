@@ -10,6 +10,8 @@ cargo run --release -- -y 2024 -d 5     # one day (-y accepts 2024 or 24)
 cargo run --release -- -y 2025 -p 2     # part 2 of every 2025 day
 cargo run -- list                       # discovered solutions
 cargo run -- fetch -y 2026 -d 1         # download a day and create its source file
+cargo run -- fetch --all                # fill in whatever is missing for every solved day
+cargo run -- migrate                    # move old data/ inputs into input/
 cargo test                              # example tests
 cargo test aoc24::day05                 # one day's example tests
 ```
@@ -41,8 +43,11 @@ path) and turns each `part` block into a test that checks every
 
 `fetch` needs your adventofcode.com `session` cookie, from the `AOC_SESSION`
 environment variable, a `.aoc-session` file in the repo root, or
-`~/.config/aoc/session`. It saves the statement, example, your input and your
-accepted answers under `input/YYYY/dayDD/` (gitignored, see
-[input/README.md](input/README.md)), and creates `src/aocYY/dayDD.rs` with the
-example filled in if the file does not exist yet. The input is downloaded once
-and cached; run `fetch` again after solving part 1 to pick up part 2.
+`~/.config/aoc/session`. It saves each part's statement as `part1.md` and
+`part2.md`, plus the example, your input and your accepted answers, under
+`input/YYYY/dayDD/` (gitignored, see [input/README.md](input/README.md)). It
+creates `src/aocYY/dayDD.rs` with the example filled in if the file does not
+exist yet, and never changes an existing one.
+
+Fetching a day again only contacts the site when a part's statement or the
+input is still missing, so run it again after solving part 1 to pick up part 2.
