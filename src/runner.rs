@@ -79,6 +79,11 @@ impl PuzzleId {
         self.dir().join("input.txt")
     }
 
+    /// `input/2024/day05/part1.md`
+    pub fn part_path(&self, part: u8) -> PathBuf {
+        self.dir().join(format!("part{part}.md"))
+    }
+
     pub fn answers_path(&self) -> PathBuf {
         self.dir().join("answers.txt")
     }
