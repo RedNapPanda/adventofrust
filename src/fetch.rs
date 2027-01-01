@@ -13,10 +13,12 @@
 //! - `example.txt`           the first example block of the statement
 //! - `answers.txt`           your accepted answers, used by the runner to show ✓ / ✗
 //!
-//! Fetching a day that is already there only goes to the site when something
-//! is still missing, and never touches the Rust source of an existing day. If
+//! Fetching a day that is already there only goes to the site when a
+//! statement, the input or an accepted answer is still missing. If
 //! `src/aocYY/dayDD.rs` does not exist, it is created with empty parts and the
-//! example and its answer filled into the `aoc!` macro.
+//! example and its answers filled into the `aoc!` macro. For an existing day the
+//! only change ever made is adding a `part2 { ... }` example test to its `aoc!`
+//! block once the part 2 example answer is known and the block has none yet.
 
 use crate::runner::{PuzzleId, solutions};
 use chrono::{FixedOffset, TimeZone, Utc};
@@ -37,17 +39,29 @@ const DELAY: Duration = Duration::from_secs(2);
 pub struct Missing {
     pub parts: Vec<u8>,
     pub input: bool,
+    /// An accepted answer is not saved yet, so a part may have been solved since.
+    pub answers: bool,
 }
 
 impl Missing {
     pub fn of(id: &PuzzleId) -> Self {
         let parts = (1..=2).filter(|&p| !id.part_path(p).exists()).collect();
-        Self { parts, input: !id.input_path().exists() }
+        let saved = fs::read_to_string(id.answers_path())
+            .map(|s| s.lines().filter(|l| !l.trim().is_empty()).count())
+            .unwrap_or(0);
+        Self { parts, input: !id.input_path().exists(), answers: saved < answer_count(id) }
     }
 
     pub fn is_empty(&self) -> bool {
-        self.parts.is_empty() && !self.input
+        self.parts.is_empty() && !self.input && !self.answers
     }
+}
+
+/// How many answers a day has: two, except the last day of the year, whose
+/// part 2 is a free star with nothing to submit.
+fn answer_count(id: &PuzzleId) -> usize {
+    let last_day = if id.year >= 2025 { 12 } else { 25 };
+    if id.day == last_day { 1 } else { 2 }
 }
 
 /// Fetches one day. Returns whether anything was requested from the site.
@@ -56,7 +70,7 @@ pub fn fetch(id: PuzzleId, force: bool) -> Result<bool> {
     let missing = Missing::of(&id);
     let source = id.source_path();
     if !force && missing.is_empty() && source.exists() {
-        println!("{id}: statement for both parts and input already saved");
+        println!("{id}: statements, input and answers already saved");
         return Ok(false);
     }
 
@@ -85,11 +99,20 @@ pub fn fetch(id: PuzzleId, force: bool) -> Result<bool> {
     if let Some(example) = &puzzle.example {
         fs::write(dir.join("example.txt"), example)?;
     }
+    if let Some(example) = &puzzle.example2 {
+        fs::write(dir.join("example2.txt"), example)?;
+    }
     for (part, answer) in puzzle.example_answers.iter().enumerate() {
-        println!("{id}: example answer for part {} (best guess): {answer}", part + 1);
+        if let Some(answer) = answer {
+            println!("{id}: example answer for part {} (best guess): {answer}", part + 1);
+        }
     }
     if !puzzle.answers.is_empty() {
+        let saved = id.answers_path().exists();
         fs::write(id.answers_path(), puzzle.answers.join("\n") + "\n")?;
+        if missing.answers || !saved {
+            println!("{id}: saved {} accepted answer(s) to {}", puzzle.answers.len(), id.answers_path().display());
+        }
     }
 
     let input_path = id.input_path();
@@ -103,6 +126,10 @@ pub fn fetch(id: PuzzleId, force: bool) -> Result<bool> {
         fs::create_dir_all(source.parent().unwrap())?;
         fs::write(&source, scaffold(&puzzle))?;
         println!("{id}: created {}", source.display());
+    } else if let Some(updated) = add_part2_test(&fs::read_to_string(&source)?, &puzzle) {
+        fs::write(&source, updated)?;
+        let input = if puzzle.example2.is_some() { "its own example (EXAMPLE_2)" } else { "EXAMPLE" };
+        println!("{id}: added the part 2 example test to {} using {input}; check it", source.display());
     }
     Ok(true)
 }
@@ -262,8 +289,10 @@ struct Puzzle {
     articles: Vec<String>,
     /// The first `<pre><code>` block, which is the example in nearly every puzzle.
     example: Option<String>,
+    /// A new example introduced by part 2, when it differs from part 1's.
+    example2: Option<String>,
     /// The last highlighted `<code><em>` in each part, usually the example answer.
-    example_answers: Vec<String>,
+    example_answers: Vec<Option<String>>,
     /// "Your puzzle answer was ..." for each solved part.
     answers: Vec<String>,
 }
@@ -280,13 +309,27 @@ impl Puzzle {
             .first()
             .and_then(|a| pre.captures(a))
             .map(|c| strip_tags(&c[1]));
+        // Part 2 sometimes brings its own example: the first code block that
+        // follows a mention of "example" in the part 2 text.
+        let example2 = articles.get(1).and_then(|a| {
+            let mut previous_end = 0;
+            for c in pre.captures_iter(a) {
+                let m = c.get(0).unwrap();
+                let preceding = &a[previous_end..m.start()];
+                previous_end = m.end();
+                if preceding.to_lowercase().contains("example") {
+                    return Some(strip_tags(&c[1]));
+                }
+            }
+            None
+        });
+        let example2 = example2.filter(|e| Some(e) != example.as_ref());
         let example_answers = articles
             .iter()
-            .filter_map(|a| em.captures_iter(a).last())
-            .map(|c| strip_tags(c.get(1).or(c.get(2)).unwrap().as_str()))
+            .map(|a| em.captures_iter(a).last().map(|c| strip_tags(c.get(1).or(c.get(2)).unwrap().as_str())))
             .collect();
         let answers = answer.captures_iter(html).map(|c| strip_tags(&c[1])).collect();
-        Self { articles, example, example_answers, answers }
+        Self { articles, example, example2, example_answers, answers }
     }
 
     /// One part's statement as markdown, with your accepted answer when there is one.
@@ -362,11 +405,15 @@ fn scaffold(puzzle: &Puzzle) -> String {
     match &puzzle.example {
         Some(example) => {
             out += &format!("const EXAMPLE: &str = {};\n\n", rust_string_literal(example));
+            if let Some(example2) = &puzzle.example2 {
+                out += &format!("const EXAMPLE_2: &str = {};\n\n", rust_string_literal(example2));
+            }
             out += "crate::aoc! {\n";
             for part in 0..2 {
-                match puzzle.example_answers.get(part) {
-                    Some(answer) => out += &format!("    part{} {{ EXAMPLE => {} }}\n", part + 1, answer_literal(answer)),
-                    None => out += &format!("    // part{} {{ EXAMPLE => ? }}\n", part + 1),
+                let name = if part == 1 && puzzle.example2.is_some() { "EXAMPLE_2" } else { "EXAMPLE" };
+                match puzzle.example_answers.get(part).cloned().flatten() {
+                    Some(answer) => out += &format!("    part{} {{ {name} => {} }}\n", part + 1, answer_literal(&answer)),
+                    None => out += &format!("    // part{} {{ {name} => ? }}\n", part + 1),
                 }
             }
             out += "}\n";
@@ -374,6 +421,47 @@ fn scaffold(puzzle: &Puzzle) -> String {
         None => out += "crate::aoc! {}\n",
     }
     out
+}
+
+/// Adds a part 2 example test to an existing day's `aoc!` block, once the part 2
+/// example answer is known. Returns the new source, or `None` when there is
+/// nothing to add: no answer yet, a part 2 test already there, or a day whose
+/// block has no example tests on purpose (`crate::aoc! {}`).
+fn add_part2_test(source: &str, puzzle: &Puzzle) -> Option<String> {
+    let answer = puzzle.example_answers.get(1).cloned().flatten()?;
+    let start = source.find("crate::aoc! {")?;
+    let body_start = start + "crate::aoc! {".len();
+    let end = body_start + source[body_start..].find("\n}")?;
+    let body = &source[body_start..end];
+    if body.lines().any(|l| l.trim_start().starts_with("part2")) {
+        return None;
+    }
+    let placeholder = body.lines().find(|l| l.trim_start().starts_with("// part2"));
+    if placeholder.is_none() && !body.lines().any(|l| l.trim_start().starts_with("part1")) {
+        return None;
+    }
+    let name = match &puzzle.example2 {
+        Some(_) if source.contains("const EXAMPLE_2:") => return None,
+        Some(_) => "EXAMPLE_2",
+        None if !source.contains("const EXAMPLE:") => return None,
+        None => "EXAMPLE",
+    };
+
+    let mut body = body.to_string();
+    if let Some(line) = placeholder {
+        body = body.replacen(&format!("\n{line}"), "", 1);
+    }
+    body += &format!("\n    part2 {{ {name} => {} }}", answer_literal(&answer));
+
+    let mut out = String::new();
+    out += &source[..start];
+    if let Some(example2) = &puzzle.example2 {
+        out += &format!("const EXAMPLE_2: &str = {};\n\n", rust_string_literal(example2));
+    }
+    out += "crate::aoc! {";
+    out += &body;
+    out += &source[end..];
+    Some(out)
 }
 
 #[cfg(test)]
@@ -396,7 +484,8 @@ mod tests {
         let puzzle = Puzzle::parse(PAGE);
         assert_eq!(puzzle.articles.len(), 2);
         assert_eq!(puzzle.example.as_deref(), Some("3   4\n4   <3\n"));
-        assert_eq!(puzzle.example_answers, vec!["11", "31"]);
+        assert_eq!(puzzle.example_answers, vec![Some("11".to_string()), Some("31".to_string())]);
+        assert_eq!(puzzle.example2, None);
         assert_eq!(puzzle.answers, vec!["1234", "5678"]);
         let md = puzzle.part_markdown(0, &puzzle.articles[0]);
         assert!(md.starts_with("## --- Day 1: Test ---"));
@@ -432,5 +521,59 @@ mod tests {
     fn scaffold_registers_with_example() {
         let source = scaffold(&Puzzle::parse(PAGE));
         assert!(source.contains("crate::aoc! {\n    part1 { EXAMPLE => 11 }\n    part2 { EXAMPLE => 31 }\n}"));
+    }
+
+    const PAGE_NEW_EXAMPLE: &str = r#"<article class="day-desc"><h2>--- Day 3 ---</h2><p>For example:</p>
+<pre><code>a
+</code></pre><p>Gives <code><em>1</em></code>.</p></article>
+<article class="day-desc"><h2>--- Part Two ---</h2><p>For example:</p>
+<pre><code>b
+</code></pre><p>Gives <code><em>2</em></code>.</p></article>"#;
+
+    const MIGRATED: &str = "pub fn part1() {}\n\nconst EXAMPLE: &str = \"x\";\n\ncrate::aoc! {\n    part1 { EXAMPLE => 11 }\n}\n";
+
+    #[test]
+    fn adds_part2_test_to_existing_day() {
+        let updated = add_part2_test(MIGRATED, &Puzzle::parse(PAGE)).unwrap();
+        assert!(updated.ends_with("crate::aoc! {\n    part1 { EXAMPLE => 11 }\n    part2 { EXAMPLE => 31 }\n}\n"));
+        // Running fetch again changes nothing.
+        assert_eq!(add_part2_test(&updated, &Puzzle::parse(PAGE)), None);
+    }
+
+    #[test]
+    fn replaces_scaffold_placeholder() {
+        let mut part1_only = Puzzle::parse(PAGE);
+        part1_only.example_answers.truncate(1);
+        let source = scaffold(&part1_only);
+        assert!(source.contains("    // part2 { EXAMPLE => ? }\n"));
+        let updated = add_part2_test(&source, &Puzzle::parse(PAGE)).unwrap();
+        assert!(updated.contains("crate::aoc! {\n    part1 { EXAMPLE => 11 }\n    part2 { EXAMPLE => 31 }\n}"));
+        assert!(!updated.contains("// part2"));
+    }
+
+    #[test]
+    fn uses_part2_example_when_it_is_new() {
+        let puzzle = Puzzle::parse(PAGE_NEW_EXAMPLE);
+        assert_eq!(puzzle.example2.as_deref(), Some("b\n"));
+        let updated = add_part2_test(MIGRATED, &puzzle).unwrap();
+        assert!(updated.contains("const EXAMPLE_2: &str = \"\\\nb\n\";\n\ncrate::aoc! {"));
+        assert!(updated.contains("    part2 { EXAMPLE_2 => 2 }\n}"));
+        assert!(scaffold(&puzzle).contains("    part2 { EXAMPLE_2 => 2 }\n"));
+    }
+
+    #[test]
+    fn leaves_days_without_example_tests_alone() {
+        let source = "// No example test: reasons.\ncrate::aoc! {}\n";
+        assert_eq!(add_part2_test(source, &Puzzle::parse(PAGE)), None);
+        let no_part2_answer = Puzzle::parse(&PAGE[..PAGE.find("<article class=\"day-desc\"><h2 id").unwrap()]);
+        assert_eq!(add_part2_test(MIGRATED, &no_part2_answer), None);
+    }
+
+    #[test]
+    fn last_day_has_one_answer() {
+        assert_eq!(answer_count(&PuzzleId::new(2024, 25)), 1);
+        assert_eq!(answer_count(&PuzzleId::new(2025, 12)), 1);
+        assert_eq!(answer_count(&PuzzleId::new(2024, 12)), 2);
+        assert!(Missing::of(&PuzzleId::new(2015, 24)).answers);
     }
 }

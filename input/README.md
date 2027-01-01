@@ -17,9 +17,10 @@ input/
 - `cargo run -- fetch -y 2024 -d 5` fills in one day.
 - `cargo run -- fetch -y 2024` or `cargo run -- fetch --all` does the same for
   every day that already has a solution.
-- A day that already has both parts and an input is skipped without contacting
-  the site, so after solving part 1 just run `fetch` again to get part 2.
-  `--force` downloads everything again.
+- A day that already has both parts, an input and all its accepted answers is
+  skipped without contacting the site. After solving a part, just run `fetch`
+  again to get part 2 and save the new answer. `--force` downloads everything
+  again.
 
 Fetching needs your adventofcode.com `session` cookie in `AOC_SESSION`,
 `.aoc-session` (repo root) or `~/.config/aoc/session`.

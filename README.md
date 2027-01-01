@@ -47,7 +47,10 @@ environment variable, a `.aoc-session` file in the repo root, or
 `part2.md`, plus the example, your input and your accepted answers, under
 `input/YYYY/dayDD/` (gitignored, see [input/README.md](input/README.md)). It
 creates `src/aocYY/dayDD.rs` with the example filled in if the file does not
-exist yet, and never changes an existing one.
+exist yet. In an existing day file, the only thing it ever changes is adding a
+`part2 { ... }` example test to the `aoc!` block once the part 2 example answer
+is known (using part 2's own example as `EXAMPLE_2` when it has one).
 
-Fetching a day again only contacts the site when a part's statement or the
-input is still missing, so run it again after solving part 1 to pick up part 2.
+Fetching a day again only contacts the site when a part's statement, the input
+or an accepted answer is still missing, so just run it again after solving
+part 1 (to get part 2) or part 2 (to save its answer).
